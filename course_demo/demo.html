@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIPARKLOG — Offline OCR Demo</title>
+<style>
+/* Палитра взята из пользовательского референса: Blue / Sky. */
+
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#0D1520;color:#EDEEF0}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1400px;margin:auto;padding:40px}
+header{display:flex;align-items:start;justify-content:space-between;gap:20px}
+h1{font-size:40px;margin:0 0 12px}
+p{line-height:1.55;color:#B0B4BA}
+.tag{color:#75C7F0;font-size:16px;margin:8px 0}
+.note{color:#FF9592;font-size:14px;max-width:1100px}
+.grid{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;margin:28px 0}
+section{border-top:1px solid #003362;padding-top:20px}
+h2{font-size:23px;font-weight:500}
+select,button,input{font:inherit;color:inherit;background:#111927;border:1px solid #003362;border-radius:4px;padding:12px}
+select{width:100%;margin:6px 0 14px}
+button{cursor:pointer;background:#0D2847;border-color:#75C7F0;font-weight:600}
+button:disabled{opacity:.5;cursor:wait}
+.image{height:220px;display:flex;align-items:center;justify-content:center;background:#111927;margin:16px 0}
+.image img{max-width:100%;max-height:210px;image-rendering:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+td,th{text-align:left;padding:15px 8px;border-bottom:1px solid #003362}
+th{color:#B0B4BA;font-weight:400;font-size:14px}
+.plate{font-size:25px;letter-spacing:1px}
+.good{color:#3DD68C}
+.bad{color:#FF9592}
+small{color:#B0B4BA}
+.switch{background:transparent;border-color:#003362;font-size:14px}
+.upload{margin-top:24px}
+a{color:#7CE2FE}
+.error{color:#FF9592}
+details{margin:25px 0}
+summary{cursor:pointer;color:#75C7F0}
+.metrics{overflow-x:auto}
+@media(max-width:850px){main{padding:20px}
+.grid{grid-template-columns:1fr}
+h1{font-size:31px}
+header{display:block}
+}
+
+</style>
+<main><header><div><div class="tag">AIPARKLOG / AI PROJECT</div><h1>Read the same plate with three models</h1><p id="intro">Offline OCR inference on this computer</p></div><button class="switch" id="language">Русские пояснения</button></header>
+<div class="grid"><section><h2 id="sampleTitle">Choose a frozen test crop</h2><label for="sample">Saved test examples</label><select id="sample"></select><div class="image"><img id="crop" alt="Selected original license plate crop"></div><p id="reference"></p><button id="predict">Run all models now</button><div class="upload"><h2 id="uploadTitle">Try your own plate crop</h2><p id="uploadNote">Choose a cropped license plate image. The image stays in memory on this computer.</p><input id="file" type="file" accept="image/jpeg,image/png,image/webp"><button id="upload" style="margin-top:12px">Recognize uploaded crop</button></div></section>
+<section><h2 id="resultTitle">Current inference result</h2><div id="result"><p>Select a crop and run the models.</p></div><p id="status" aria-live="polite"></p><p class="note" id="confidenceNote">Confidence is the model's score. It is not a measured accuracy percentage. A single crop cannot establish a model's accuracy.</p><details><summary id="scopeTitle">What this demo measures</summary><p id="scope">We start from an existing plate crop. This demo does not measure plate detection, vehicle tracking, entry/exit direction or parking occupancy.</p></details></section></div>
+<section><h2 id="metricsTitle">Recorded comparison on 987 identical test crops</h2><p id="machine"></p><div class="metrics" id="metrics"></div><p class="note" id="limits">Existing labels include known errors and actual plate identities across split boundaries. The test set has already been inspected. Scores describe this frozen collection, not independently validated real-world accuracy.</p><p><small id="denominator">Exact match = correct whole plates / all crops. Accepted precision = correct accepted reads / all accepted reads. Coverage = accepted reads / all crops. Acceptance: confidence ≥ 0.85, minimum character confidence ≥ 0.65, standard plate format.</small></p></section>
+</main>
+<!-- Новый inference выполняет Python. Здесь только запросы и отображение. -->
+<script>
+const token = '__LOCAL_TOKEN__',
+  el = id => document.getElementById(id);
+let summary, currentUpload, ru = false;
+const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+} [c]));
+const pct = value => value == null ? 'n/a' : (100 * value).toFixed(2) + '%';
+
+// Выбор test-образца меняет preview и эталон, но ещё не запускает OCR.
+function updateSample() {
+  const item = summary.samples.find(s => s.id === el('sample').value);
+  el('crop').src = '/api/image?id=' + encodeURIComponent(item.id);
+  el('reference').textContent = 'Reference label: ' + item.expected + ' / ' + item.camera;
+  el('result').textContent = '';
+  el('status').textContent = 'Ready for local inference';
+}
+// POST вызывает Python API, где выполняются ONNX-модели.
+async function run(path, payload) {
+  el('predict').disabled = el('upload').disabled = true;
+  el('status').textContent = ru ? 'Распознаём на этом компьютере…' : 'Running inference on this computer…';
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'X-Demo-Token': token
+      },
+      body: payload
+    });
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error);
+    let rows = '';
+    for (const model of summary.models) {
+      const p = result.predictions[model.key];
+      const cls = p.correct === true ? 'good' : p.correct === false ? 'bad' : '';
+      rows += '<tr><td>' + escapeHTML(model.label) + '</td><td class="plate ' + cls + '">' + escapeHTML(p.raw || '(empty)') + '</td><td>' + pct(p.confidence) + '</td><td>' + (p.accepted ? 'Accept' : 'Review') + '</td><td>' + p.elapsed_ms.toFixed(2) + ' ms</td></tr>';
+    }
+    el('result').innerHTML = '<table><tr><th>Model</th><th>Prediction</th><th>Confidence</th><th>Decision</th><th>Latency</th></tr>' + rows + '</table>';
+    el('status').textContent = ru ? 'Готово. Это новый запуск моделей на этом компьютере.' : 'Done. New predictions from this computer.';
+  } catch (e) {
+    el('status').textContent = e.message;
+    el('status').className = 'error';
+  } finally {
+    el('predict').disabled = el('upload').disabled = false;
+  }
+}
+// Для сохранённого образца передаём sample_id, не путь к файлу.
+el('predict').onclick = () => {
+  updateSample();
+  run('/api/predict-sample', JSON.stringify({
+    id: el('sample').value
+  }));
+};
+// Своя вырезка передаётся байтами и остаётся в памяти локального сервера.
+el('upload').onclick = () => {
+  const file = el('file').files[0];
+  if (!file) {
+    el('status').textContent = 'Choose a plate crop first.';
+    return;
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    el('status').textContent = 'Maximum image size: 8 MB';
+    return;
+  }
+  if (currentUpload) URL.revokeObjectURL(currentUpload);
+  currentUpload = URL.createObjectURL(file);
+  el('crop').src = currentUpload;
+  el('reference').textContent = 'Your image / no reference label / no accuracy claim';
+  run('/api/predict-upload', file);
+};
+// Переключаются только пояснения интерфейса.
+el('language').onclick = () => {
+  ru = !ru;
+  el('language').textContent = ru ? 'English explanations' : 'Русские пояснения';
+  el('intro').textContent = ru ? 'Локальное распознавание номера тремя моделями' : 'Offline OCR inference on this computer';
+  el('sampleTitle').textContent = ru ? 'Выбери изображение из теста' : 'Choose a frozen test crop';
+  el('predict').textContent = ru ? 'Запустить все модели' : 'Run all models now';
+  el('confidenceNote').textContent = ru ? 'Confidence — уверенность модели, а не измеренная точность. По одному изображению нельзя определить точность всей модели.' : 'Confidence is the model’s score. It is not a measured accuracy percentage. A single crop cannot establish a model’s accuracy.';
+  el('scope').textContent = ru ? 'Мы начинаем с готовой вырезки номера. Здесь не измеряются детекция, трекинг, направление въезда/выезда и точность количества машин.' : 'We start from an existing plate crop. This demo does not measure plate detection, vehicle tracking, entry/exit direction or parking occupancy.';
+  el('limits').textContent = ru ? 'В разметке есть известные ошибки и реальные номера, попавшие в разные части выборки. Тест уже изучался. Эти проценты описывают фиксированный набор изображений.' : 'Existing labels include known errors and actual plate identities across split boundaries. The test set has already been inspected. Scores describe this frozen collection, not independently validated real-world accuracy.';
+};
+// Сводная таблица - сохранённый отчёт. Новая accuracy требует полного прогона.
+fetch('/api/summary').then(r => r.json()).then(data => {
+  summary = data;
+  el('sample').innerHTML = data.samples.map(s => '<option value="' + s.id + '">' + escapeHTML(s.camera + ' / ' + s.expected + ' / ' + s.id.slice(0, 8)) + '</option>').join('');
+  el('sample').onchange = updateSample;
+  updateSample();
+  const report = data.report;
+  el('machine').textContent = 'Measured in the preparation environment: ' + report.runtime.platform + '. Re-run Run-Compare.ps1 for this PC’s results.';
+  el('metrics').innerHTML = '<table><tr><th>Model</th><th>Whole-plate exact match</th><th>CER</th><th>Accepted precision</th><th>Coverage</th><th>False accepts</th></tr>' + Object.values(report.models).map(v => {
+    const m = v.overall;
+    return '<tr><td>' + escapeHTML(v.label) + '</td><td>' + m.exact + ' / ' + m.crops + ' = ' + pct(m.exact_rate) + '</td><td>' + pct(m.cer) + '</td><td>' + pct(m.vote_precision) + '</td><td>' + pct(m.vote_coverage) + '</td><td>' + m.false_votes + '</td></tr>';
+  }).join('') + '</table>';
+}).catch(e => el('status').textContent = 'Could not load the local evidence. ' + e.message);
+</script></html>

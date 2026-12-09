@@ -81,3 +81,7 @@ The adapter uses RGB uint8 images resized to 128 x 64 pixels, the `plate` output
 Pretrained architectures and weights: [FastPlateOCR](https://github.com/ankandrew/fast-plate-ocr), MIT license. See `THIRD_PARTY_NOTICES.md` and `LICENSE.FastPlateOCR.txt`. Original model weights are downloaded separately and remain under their upstream terms.
 
 ChatGPT assisted implementation and documentation. This repository does not claim original authorship of the pretrained architecture.
+
+## Browser demonstration and training source
+
+The course browser application, reproducible evaluator and historical CCT/CRNN training source are now available in [course_demo](course_demo/README.md). The README explains local startup using the separately supplied private academic assets. Real plate data, adapted weights and student identifiers remain excluded from GitHub. The generic CLI above remains available with downloaded upstream models and your own crops.

@@ -24,3 +24,13 @@ private/
 *.pem
 *.key
 .DS_Store
+
+# Private course-defense assets
+course_demo/dataset/
+course_demo/models/
+course_demo/evidence/
+course_demo/offline/
+course_demo/runs/
+course_demo/SHA256SUMS.json
+*.zip
+*.h5
