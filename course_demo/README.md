@@ -1,8 +1,8 @@
 # Course demonstration and training source
-This directory publishes the exact standalone browser-demo, evaluator, CSV-audit and historical training source used for the private course defense. It adds no camera access, production services, photographs or model weights. Source files include explanatory Russian comments.
+This directory publishes the exact standalone browser-demo, evaluator, CSV-audit and historical training source used for the private course defense. It preserves the original defense source; it does not access production cameras or services. The public upload-only entry point is ../app.py. Source files include explanatory Russian comments.
 
 ## Run the browser application shown in the defense
-The adapted weights and real plate crops are private academic assets. Use the privately supplied AIPARKLOG_Defense_Short_20261209 package for a complete reproducible run. Its root Python/HTML files match the files here.
+The three inference weights are now published under the repository root models/. Real plate crops and per-image evidence remain private. For the public upload-only interface, run python app.py from the repository root. Use the privately supplied AIPARKLOG_Defense_Short_20261209 package for the original gallery and full-test reproduction.
 
 To run this source checkout with the same assets, copy the `dataset/`, `models/` and `evidence/` directories from that private package into `course_demo/`, without committing them. Create a Python 3.12 environment and install the inference dependencies:
 
@@ -30,4 +30,4 @@ python -m unittest discover -s course_demo/tests -v
 ## Reuse and scope
 FastPlateOCR supplies the CCT architecture and original weights under MIT. The project adds data review, fine-tuning integration, evaluation and the local interface. ChatGPT assisted implementation, review and documentation. Existing test labels and identity separation have known limitations. No camera-feed, detector or parking-count accuracy is established by this crop demo.
 
-Never commit private assets, student identifiers, camera URLs, credentials or the complete defense ZIP. The repository root retains a generic public OCR CLI that works with upstream pretrained models downloaded separately and user-supplied crops.
+Only the three explicitly listed root ONNX artifacts are approved for public distribution. Never commit raw images, reference labels, student identifiers, camera URLs, credentials or the complete private defense ZIP. The repository root retains a generic public OCR CLI that works with upstream pretrained models downloaded separately and user-supplied crops.

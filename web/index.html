@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIPARKLOG | Local plate OCR</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#0D1520;color:#EDEEF0}*{box-sizing:border-box}body{margin:0}main{max-width:1200px;padding:40px 24px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #003362;padding-bottom:22px}.brand{font-size:18px;font-weight:750;letter-spacing:.06em}.tag{font-size:13px;color:#7CE2FE}h1{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:28px 0 10px;letter-spacing:-.03em}h2{font-size:19px;margin:0 0 18px}p,small{color:#B0B4BA}a{color:#7CE2FE}.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;margin:30px 0}.panel{padding:24px;border:1px solid #003362;border-radius:10px;background:#111927}label{display:block;font-weight:600;margin-bottom:8px}input,button{font:inherit;max-width:100%;border-radius:6px}input{padding:10px;border:1px solid #003362;width:100%;background:#0D1520;color:#EDEEF0}button{border:1px solid #75C7F0;background:#0D2847;color:#EDEEF0;padding:12px 18px;font-weight:700;cursor:pointer;margin-top:16px}button:disabled{opacity:.55;cursor:wait}.preview{height:175px;background:#0D1520;display:flex;align-items:center;justify-content:center;margin-top:20px;border-radius:6px;color:#B0B4BA}.preview img{max-width:100%;max-height:175px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #003362}th{color:#B0B4BA;font-weight:500}.plate{font-size:22px;color:#7CE2FE;letter-spacing:.04em}.accepted{color:#3DD68C}.review{color:#FF9592}#status{min-height:28px}section.results{border-top:1px solid #003362;margin-top:30px;padding-top:24px}.muted{font-size:13px}footer{border-top:1px solid #003362;margin-top:30px;padding-top:18px;color:#B0B4BA;font-size:13px}@media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:20px 14px}.panel{padding:18px}header{align-items:start;gap:12px}}
+</style>
+<main>
+<header><span class="brand">AIPARKLOG</span><span class="tag">Local CPU inference · 3 published models</span></header>
+<h1>Read a plate. Compare the models.</h1>
+<p>Upload a cropped license plate image. The saved models run on this computer.</p>
+<div class="grid">
+<section class="panel"><h2>Your plate image</h2><label for="file">JPEG, PNG or WebP, up to 8 MB</label><input id="file" type="file" accept="image/jpeg,image/png,image/webp"><div class="preview" id="preview">Choose a plate crop to begin</div><button id="run">Run all three models</button><p class="muted">Use an image you have permission to process. Uploads stay in memory on this computer.</p></section>
+<section class="panel"><h2>New inference results</h2><div class="table-wrap" id="predictions"><p>The recognized text, confidence and latency appear here.</p></div><p id="status" role="status" aria-live="polite"></p><p class="muted">Confidence is a model score. Measured accuracy requires verified labels across a test set.</p></section>
+</div>
+<section class="results"><h2>Recorded experiment: 987 frozen test crops</h2><div class="table-wrap" id="recorded"></div><p class="muted">This table is recorded evidence. The upload button computes new predictions for your image. Known label errors and plate-identity overlap limit generalization. The private dataset is not included in this repository.</p></section>
+<footer>FastPlateOCR architecture and initial weights, MIT. AIPARKLOG fine-tuning and evaluation. See the model card and source for details. ChatGPT assisted implementation and documentation.</footer>
+</main>
+<script>
+const token='__LOCAL_TOKEN__';
+const el=id=>document.getElementById(id);
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=n=>n==null?'n/a':(100*n).toFixed(2)+'%';
+let summary,previewURL;
+el('run').disabled=true;
+fetch('/api/summary').then(async response=>{if(!response.ok)throw Error('Could not load local model information');return response.json()}).then(data=>{
+ summary=data;el('run').disabled=false;
+ el('recorded').innerHTML='<table><thead><tr><th>Model</th><th>Exact match</th><th>CER</th></tr></thead><tbody>'+data.models.map(model=>{const m=data.report.models[model.key].overall;return '<tr><td>'+escapeHTML(model.label)+'</td><td>'+m.exact+' / '+m.crops+' = '+pct(m.exact_rate)+'</td><td>'+pct(m.cer)+'</td></tr>'}).join('')+'</tbody></table>';
+}).catch(error=>el('status').textContent=error.message);
+el('file').addEventListener('change',()=>{
+ const file=el('file').files[0];if(!file)return;
+ if(previewURL)URL.revokeObjectURL(previewURL);
+ previewURL=URL.createObjectURL(file);const image=document.createElement('img');image.src=previewURL;image.alt='Your selected plate crop';el('preview').replaceChildren(image);
+});
+el('run').addEventListener('click',async()=>{
+ const file=el('file').files[0];if(!file){el('status').textContent='Choose a plate crop first.';return}
+ if(file.size>8*1024*1024){el('status').textContent='Maximum image size: 8 MB';return}
+ el('run').disabled=true;el('status').textContent='Running the saved models on this computer…';el('predictions').replaceChildren();
+ try{
+  const response=await fetch('/api/predict-upload',{method:'POST',headers:{'X-Demo-Token':token},body:file});
+  const data=await response.json();if(!response.ok)throw Error(data.error||'Inference failed');
+  el('predictions').innerHTML='<table><thead><tr><th>Model</th><th>Prediction</th><th>Confidence</th><th>Decision</th><th>Latency</th></tr></thead><tbody>'+summary.models.map(model=>{const p=data.predictions[model.key];return '<tr><td>'+escapeHTML(model.label)+'</td><td class="plate">'+escapeHTML(p.raw||'(empty)')+'</td><td>'+pct(p.confidence)+'</td><td class="'+(p.accepted?'accepted':'review')+'">'+(p.accepted?'Accept':'Review')+'</td><td>'+p.elapsed_ms.toFixed(2)+' ms</td></tr>'}).join('')+'</tbody></table>';
+  el('status').textContent='Done. New predictions from all three models.';
+ }catch(error){el('status').textContent=error.message}finally{el('run').disabled=false}
+});
+</script>
+</html>

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "status": "recorded experiment",
+  "scope": "987 existing frozen plate crops; not an independent new-vehicle estimate",
+  "dataset_redistributed": false,
+  "models": {
+    "baseline_xs": {
+      "label": "CCT-XS v2 pretrained",
+      "model_sha256": "8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44",
+      "overall": {
+        "crops": 987,
+        "exact": 523,
+        "exact_rate": 0.5298885511651469,
+        "unique_plates": 94,
+        "character_errors": 1083,
+        "characters": 7896,
+        "cer": 0.1371580547112462,
+        "correct_votes": 469,
+        "false_votes": 4,
+        "abstained": 514,
+        "vote_precision": 0.9915433403805497,
+        "vote_coverage": 0.47922998986828774,
+        "correct_coverage": 0.475177304964539
+      }
+    },
+    "finetuned_xs": {
+      "label": "AIPARKLOG CCT-XS v2 fine-tuned",
+      "model_sha256": "4bd7e6c3424be3ee749023f65ddf76a80e8aabfdb4f1531290fb88c98f8f34c1",
+      "overall": {
+        "crops": 987,
+        "exact": 968,
+        "exact_rate": 0.9807497467071935,
+        "unique_plates": 94,
+        "character_errors": 35,
+        "characters": 7896,
+        "cer": 0.004432624113475178,
+        "correct_votes": 962,
+        "false_votes": 15,
+        "abstained": 10,
+        "vote_precision": 0.984646878198567,
+        "vote_coverage": 0.9898682877406282,
+        "correct_coverage": 0.9746707193515705
+      }
+    },
+    "alternative_s": {
+      "label": "CCT-S v2 pretrained",
+      "model_sha256": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+      "overall": {
+        "crops": 987,
+        "exact": 378,
+        "exact_rate": 0.3829787234042553,
+        "unique_plates": 94,
+        "character_errors": 1650,
+        "characters": 7896,
+        "cer": 0.20896656534954408,
+        "correct_votes": 299,
+        "false_votes": 2,
+        "abstained": 686,
+        "vote_precision": 0.9933554817275747,
+        "vote_coverage": 0.3049645390070922,
+        "correct_coverage": 0.3029381965552178
+      }
+    }
+  }
+}

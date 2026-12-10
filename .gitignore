@@ -1,19 +1,23 @@
+# Local environments and generated output
 .venv/
+.venv-*/
 __pycache__/
 *.pyc
+.DS_Store
+results/
+reports/
+
+# Credentials and private records
 .env
 .env.*
 !.env.example
-models/
+*.pem
+*.key
+*.db
+*.sqlite*
 dataset/
 data/
-results/
-reports/
 private/
-*.onnx
-*.keras
-*.h5
-*.pt
 *.csv
 *.jpg
 *.jpeg
@@ -21,16 +25,25 @@ private/
 *.webp
 *.zip
 *.tar.gz
-*.pem
-*.key
-.DS_Store
 
-# Private course-defense assets
+# Unapproved model/training artifacts
+*.onnx
+*.keras
+*.h5
+*.pt
+/models/*
+
+# Approved public inference artifacts
+!/models/manifest.json
+!/models/README.md
+!/models/baseline_xs.onnx
+!/models/finetuned_xs.onnx
+!/models/alternative_s.onnx
+
+# Assets used only by the original private test gallery
 course_demo/dataset/
 course_demo/models/
 course_demo/evidence/
 course_demo/offline/
 course_demo/runs/
 course_demo/SHA256SUMS.json
-*.zip
-*.h5

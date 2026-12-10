@@ -1,87 +1,80 @@
-# AIPARKLOG OCR Demo
+# AIPARKLOG · Plate OCR
 
-A small, standalone license-plate OCR demonstration and evaluation toolkit. It runs FastPlateOCR CCT v2 ONNX models locally on plate crops and reports exact whole-plate match and character error rate on a supplied CSV dataset.
+[![Public OCR checks](https://github.com/Durchiks/aiparklog-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/Durchiks/aiparklog-v2/actions/workflows/ci.yml)
 
-This repository contains the public demonstration code. Camera endpoints, credentials, parking records, real parking photographs, student identifiers, the private dataset and adapted model weights are excluded. It does not connect to the deployed parking installation.
+Read a cropped plate locally and compare three saved ONNX models. This repository includes the fine-tuned XS model, two pretrained baselines, browser UI, evaluation and historical training source.
 
-## Setup
+**Recorded adapted-XS result: 968/987 complete strings correct (98.07%), CER 0.44%.** These scores describe an existing frozen collection with known reference errors and actual plate-identity overlap. They are not an independent estimate for new vehicles or a complete parking installation.
 
-Use Python 3.11 or 3.12 in a separate virtual environment:
+[Model card](models/README.md) · [Experiments](docs/EXPERIMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Русская инструкция](README_RU.md)
+
+## Quick start
+
+Use CPython 3.10-3.12, preferably 3.12 x64. Windows also needs the Microsoft Visual C++ runtime. Dependencies need an initial installation; the three model files are already included.
 
 ```bash
+git clone https://github.com/Durchiks/aiparklog-v2.git
+cd aiparklog-v2
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python download_model.py --model xs
 ```
 
-The downloader obtains the original public model from the upstream release and verifies a pinned SHA-256. Model files remain local and are ignored by Git.
+Windows PowerShell:
 
-## Recognize a plate crop
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/verify_models.py
+.\.venv\Scripts\python.exe app.py
+```
+
+Linux/macOS:
 
 ```bash
-python ocr.py --model models/cct_xs_v2_global.onnx --image /path/to/plate_crop.jpg
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/verify_models.py
+.venv/bin/python app.py
 ```
 
-The input must already be a crop of a license plate. The output includes the predicted text and model confidence. Confidence is not an empirical accuracy percentage.
+Open **http://127.0.0.1:8765**, upload your own plate crop and click **Run all three models**. The app returns new text, confidence, review decisions and latency. It binds to loopback and keeps uploads in memory. Ctrl+C stops it; use `--no-browser` or `--port 8766` if needed.
 
-To try the larger pretrained S variant:
+No private dataset or camera connection is required. The full 987-image verification needs the separately supplied private academic assets.
 
-```bash
-python download_model.py --model s
-python ocr.py --model models/cct_s_v2_global.onnx --image /path/to/plate_crop.jpg
-```
+## Recorded comparison
 
-No training takes place in these commands. Selecting a larger model does not establish better performance on a particular camera or dataset.
+| Model | Exact strings | Exact match | CER |
+| --- | ---: | ---: | ---: |
+| CCT-XS pretrained | 523/987 | 52.99% | 13.72% |
+| **AIPARKLOG CCT-XS adapted** | **968/987** | **98.07%** | **0.44%** |
+| CCT-S pretrained | 378/987 | 38.30% | 20.90% |
 
-## Evaluate your own labeled data
+All rows use the same existing test crops. S was not equally fine-tuned; this does not isolate architecture quality. Confidence is not measured accuracy. [Aggregate data](docs/experiment_results.json) contains no per-image identities.
 
-Create a CSV with these two columns. Each image path is relative to the dataset directory:
+## Structure
 
-```csv
-image_path,plate_text
-images/example_001.jpg,REFERENCE_TEXT
-```
-
-The example is a schema illustration, not a real evaluation sample. Use your own images and verified labels.
-
-```bash
-python evaluate.py --model models/cct_xs_v2_global.onnx --dataset /path/to/dataset --annotations /path/to/dataset/annotations.csv --output results/run_001
-```
-
-The output directory must not already exist. The evaluator writes:
-
-- `metrics.json`: dataset/model identities, software environment and aggregate metrics
-- `predictions.csv`: expected and predicted text for every crop
-
-It evaluates every CSV record and rejects missing, invalid or out-of-directory image paths. It does not silently drop difficult examples.
-
-## Metric definitions
-
-| Metric | Definition |
+| Path | Purpose |
 | --- | --- |
-| Exact match | Correct complete strings divided by all evaluated crops |
-| CER | Character edit distance divided by reference characters |
+| `app.py`, `web/` | Public upload-only local UI |
+| `models/` | Three ONNX files, manifest and model card |
+| `ocr.py`, `evaluate.py` | Single-image CLI and labeled-data evaluation |
+| `course_demo/` | Original defense gallery, CSV audit and historical training source |
+| `scripts/`, `tests/` | Model verification and executable tests |
+| `docs/`, `.github/workflows/` | Architecture, reproduction and CI |
 
-Use the same images, labels and preprocessing to compare models. Select checkpoints using validation data. Keep new plate identities out of training and reserve a fresh independently reviewed holdout for a generalization claim. Review duplicated identities, labeling errors and repeated frames across splits.
-
-These metrics do not measure detector misses, tracking, direction of travel or parking occupancy. Private experimental results and their limitations are documented separately in the course-defense evidence, not redistributed here.
-
-## Tests
+## CLI and evaluation
 
 ```bash
+python ocr.py --model models/finetuned_xs.onnx --image /path/to/your_plate_crop.jpg
+python evaluate.py --model models/finetuned_xs.onnx --dataset /path/to/dataset --annotations /path/to/dataset/annotations.csv --output results/run_001
 python -m unittest discover -s tests -v
 ```
 
-## Implementation and reuse
+Supply your own CSV with exactly `image_path,plate_text`; paths must be relative to the dataset directory. The evaluator preserves all records, rejects invalid paths and writes model/data identities, metrics and predictions to a new output folder. Your dataset produces your score, not automatically 98.07%.
 
-The adapter uses RGB uint8 images resized to 128 x 64 pixels, the `plate` output and the upstream 37-character alphabet with 10 character slots. It expects compatible FastPlateOCR CCT v2 models. It retains the model's internal rescaling and probability output.
+CI verifies published model hashes and real CPU inference through HTTP using a synthetic image. Synthetic tests establish execution, not recognition accuracy. Full-frame detection, tracking, direction and occupancy are outside this crop demo.
 
-Pretrained architectures and weights: [FastPlateOCR](https://github.com/ankandrew/fast-plate-ocr), MIT license. See `THIRD_PARTY_NOTICES.md` and `LICENSE.FastPlateOCR.txt`. Original model weights are downloaded separately and remain under their upstream terms.
+## Attribution and privacy
 
-ChatGPT assisted implementation and documentation. This repository does not claim original authorship of the pretrained architecture.
+FastPlateOCR supplies the architecture and original weights under MIT; adapted XS is a fine-tuned derivative. Preserve [LICENSE.FastPlateOCR.txt](LICENSE.FastPlateOCR.txt) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-## Browser demonstration and training source
+The three ONNX inference files are deliberately published. Historical training source is readable, but fresh training requires additional private inputs, upstream Keras assets and training dependencies. See [reproduction](docs/REPRODUCIBILITY.md).
 
-The course browser application, reproducible evaluator and historical CCT/CRNN training source are now available in [course_demo](course_demo/README.md). The README explains local startup using the separately supplied private academic assets. Real plate data, adapted weights and student identifiers remain excluded from GitHub. The generic CLI above remains available with downloaded upstream models and your own crops.
+ChatGPT assisted implementation, review, experiment analysis and documentation. Real images, reference-label datasets, databases, camera endpoints, credentials and student identifiers remain private.

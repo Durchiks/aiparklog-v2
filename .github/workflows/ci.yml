@@ -1,0 +1,29 @@
+name: Public OCR checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install inference dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify all published model files
+        run: python scripts/verify_models.py
+      - name: Compile source
+        run: python -m compileall -q app.py ocr.py evaluate.py download_model.py course_demo scripts tests
+      - name: Test metrics and real HTTP inference
+        run: python -m unittest discover -s tests -v

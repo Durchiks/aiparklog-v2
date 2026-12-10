@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "key": "baseline_xs",
+      "label": "CCT-XS v2 pretrained",
+      "file": "models/baseline_xs.onnx",
+      "sha256": "8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44",
+      "preprocessing": "BGR JPEG decode, resize 128x64 linear, RGB uint8 NHWC",
+      "output": "plate probabilities, 10 slots, alphabet 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    },
+    {
+      "key": "finetuned_xs",
+      "label": "AIPARKLOG CCT-XS v2 fine-tuned",
+      "file": "models/finetuned_xs.onnx",
+      "sha256": "4bd7e6c3424be3ee749023f65ddf76a80e8aabfdb4f1531290fb88c98f8f34c1",
+      "preprocessing": "BGR JPEG decode, resize 128x64 linear, RGB uint8 NHWC",
+      "output": "plate probabilities, 10 slots, alphabet 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    },
+    {
+      "key": "alternative_s",
+      "label": "CCT-S v2 pretrained",
+      "file": "models/alternative_s.onnx",
+      "sha256": "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b",
+      "preprocessing": "BGR JPEG decode, resize 128x64 linear, RGB uint8 NHWC",
+      "output": "plate probabilities, 10 slots, alphabet 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+    }
+  ]
+}

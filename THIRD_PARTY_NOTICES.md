@@ -1,9 +1,11 @@
 # Third-party notices
 
-The OCR architecture, pretrained weights, alphabet and preprocessing contract originate from FastPlateOCR by ankandrew and contributors:
+Architecture, original weights, alphabet and preprocessing: FastPlateOCR by ankandrew and contributors, https://github.com/ankandrew/fast-plate-ocr .
 
-https://github.com/ankandrew/fast-plate-ocr
+License: MIT. The original copyright and permission notice are retained in LICENSE.FastPlateOCR.txt.
 
-License: MIT. A copy is included in LICENSE.FastPlateOCR.txt.
+This repository redistributes the original CCT-XS v2, original CCT-S v2 and an AIPARKLOG fine-tuned CCT-XS derivative as ONNX inference files. Their identities, upstream origins and limits are documented in models/README.md and models/manifest.json. This does not imply original authorship of the pretrained architecture.
 
-ONNX Runtime, NumPy and OpenCV are installed separately. Their respective licenses and notices apply to those dependencies. No third-party model weights, production code archive or private image dataset are committed to this repository.
+ONNX Runtime, NumPy and OpenCV are installed separately under their own licenses. Private images, reference-label datasets, production databases and credentials are not redistributed.
+
+ChatGPT assisted implementation, review and documentation. Annotation included team participation and disclosed assisted owner review, rather than an independent audit of all labels.
