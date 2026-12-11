@@ -24,6 +24,6 @@ jobs:
       - name: Verify all published model files
         run: python scripts/verify_models.py
       - name: Compile source
-        run: python -m compileall -q app.py ocr.py evaluate.py download_model.py course_demo scripts tests
+        run: python -m compileall -q app.py ocr.py evaluate.py download_model.py live_demo.py live_support.py course_demo scripts tests
       - name: Test metrics and real HTTP inference
         run: python -m unittest discover -s tests -v

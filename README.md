@@ -48,6 +48,10 @@ Use the same virtual-environment Python as the server. Expected: `DEMO_HEALTH_OK
 
 See [versions and artifact identities](docs/VERSIONS.md) for the inference environment and historical training pins.
 
+## Live cameras on an existing mini-PC
+
+For an existing AIPARKLOG mini-PC with working cameras, a separate [live camera demo](docs/LIVE_DEMO_RU.md) reads the local CV frame bridge, detects plates and runs the pinned adapted XS model. It does not replace the production OCR model or write parking events. Start it from Windows using `scripts/Start-Live-Demo.ps1 -SshTarget user@parking-gateway`, or run `live_demo.py --project /path/to/aiparklog-2` on that mini-PC. This live path needs the installed plate detector and frame bridge; it is separate from the upload-only quick start above.
+
 ## Recorded comparison
 
 | Model | Exact strings | Exact match | CER |

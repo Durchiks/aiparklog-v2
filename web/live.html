@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIPARKLOG | Live camera OCR</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1520;--panel:#111927;--blue:#0d2847;--line:#27445b;--text:#edeef0;--muted:#b0b4ba;--accent:#75c7f0;--sky:#7ce2fe;--green:#3dd68c;--red:#ff9592}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}main{max-width:1600px;padding:28px 32px;margin:auto}header{display:flex;justify-content:space-between;gap:24px;align-items:start}.brand{color:var(--sky);font-size:13px;letter-spacing:.12em}h1{font-size:34px;line-height:1.2;margin:9px 0}h2{font-size:18px;margin:0}.sub,small,.muted{color:var(--muted)}.sub{margin:0 0 20px}.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}button{border:1px solid var(--accent);border-radius:6px;background:var(--blue);color:var(--text);padding:10px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}.banner{border:1px solid var(--line);border-left:3px solid var(--sky);padding:12px 16px;margin:18px 0 22px;background:var(--panel)}.model{display:flex;gap:20px;justify-content:space-between;flex-wrap:wrap}.model strong{color:var(--sky)}code{font-size:12px;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}.top{padding:15px 18px;display:flex;justify-content:space-between;align-items:center}.status{color:var(--red);font-size:12px;font-weight:700}.status.live{color:var(--green)}.stage{position:relative;background:#080e16;min-height:240px;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden}.stage canvas{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;color:var(--muted);background:#080e16}.stats{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}.results{padding:8px 18px 16px;min-height:120px}.read{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #243245}.read:last-child{border:0}.read img{width:150px;max-height:80px;object-fit:contain;background:#080e16}.plate{font:700 24px/1.2 ui-monospace,monospace;color:var(--sky);overflow-wrap:anywhere}.decision{font-size:12px;color:var(--muted)}.accept{color:var(--green)}footer{color:var(--muted);font-size:13px;margin:20px 0}.error{color:var(--red)}details{margin:8px 0;font-size:13px}summary{cursor:pointer;color:var(--accent)}#recNote{max-width:450px;font-size:12px}.recording{color:var(--red)}@media(max-width:1000px){.grid{grid-template-columns:1fr}header{display:block}.tools{margin-top:18px}main{padding:20px}h1{font-size:27px}}
+</style>
+<main>
+<header><div><div class="brand">AIPARKLOG / CAMERA DEMONSTRATION</div><h1>Live camera frames. New OCR inference.</h1><p class="sub">Plate detection and recognition on this mini-PC.</p></div><div><div id="clock" class="muted">Connecting…</div><small>Asia/Tashkent · CPU inference</small></div></header>
+<div class="banner"><div class="model"><div>OCR model: <strong>AIPARKLOG CCT-XS v2 fine-tuned</strong></div><div>Read-only demonstration</div></div><details><summary>Verified model and source</summary><div>OCR SHA-256: <code id="modelHash">Waiting for server verification</code></div><div id="source"></div><div>Existing frame bridge → plate detector → fine-tuned OCR. Frames and crops stay in memory.</div></details></div>
+<div class="grid" id="cameras"></div>
+<footer>Repeated readings are observations, not separate vehicles. Confidence is a model score. This live demonstration does not measure accuracy, entry/exit direction or parking occupancy.</footer>
+<div class="tools"><button id="record">Record demo (90 sec)</button><button id="stopRecord" hidden>Stop and save</button><span id="recNote" class="muted">Choose this browser tab in the recording dialog. Video downloads to your computer.</span></div>
+<div id="connection" class="muted" role="status"></div>
+</main>
+<script>
+'use strict';
+const TOKEN='__LIVE_TOKEN__';
+const cameras=['A_CAMERA_01','A_CAMERA_02'];
+const views=new Map();
+const localTime=value=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value));
+for(const id of cameras){
+ const card=document.createElement('section');card.className='card';
+ card.innerHTML='<div class="top"><h2></h2><span class="status">CONNECTING</span></div><div class="stage"><canvas></canvas><div class="empty">Waiting for fresh camera frames</div></div><div class="stats"><span class="stamp">No frame received</span><span class="frames">0 frames processed</span><span class="latency">—</span></div><div class="results"><span class="muted">Waiting for inference</span></div>';
+ card.querySelector('h2').textContent=id;document.getElementById('cameras').append(card);
+ views.set(id,{card,sequence:-1,version:0,deadline:0});
+}
+function clearView(view,message){
+ view.version++;view.sequence=-1;const empty=view.card.querySelector('.empty');empty.hidden=false;empty.style.display='grid';empty.textContent=message;
+ view.card.querySelector('.results').textContent='Recognition results cleared until fresh frames arrive.';
+ view.card.querySelector('.latency').textContent='—';
+}
+function draw(view,row){
+ const version=++view.version,image=new Image();
+ image.onload=()=>{
+  if(version!==view.version)return;
+  const canvas=view.card.querySelector('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+  ctx.lineWidth=Math.max(2,image.width/500);ctx.font=`bold ${Math.max(15,image.width/65)}px monospace`;
+  for(const result of row.detections){const [a,b,c,d]=result.box,x=a*image.width,y=b*image.height;ctx.strokeStyle=result.accepted?'#3dd68c':'#ff9592';ctx.strokeRect(x,y,(c-a)*image.width,(d-b)*image.height);const text=result.text||'(empty)';const metrics=ctx.measureText(text);ctx.fillStyle='#0d1520';ctx.fillRect(x,Math.max(0,y-28),metrics.width+12,28);ctx.fillStyle=ctx.strokeStyle;ctx.fillText(text,x+5,Math.max(20,y-7));}
+  view.card.querySelector('.empty').style.display='none';
+ };
+ image.onerror=()=>{if(version===view.version)clearView(view,'Preview could not be decoded');};
+ image.src='data:image/jpeg;base64,'+row.preview_jpeg;
+ const results=view.card.querySelector('.results');results.replaceChildren();
+ if(!row.detections.length){const note=document.createElement('p');note.className='muted';note.textContent='No plate detected in the current camera ROI.';results.append(note);}
+ for(const result of row.detections){
+  const line=document.createElement('div');line.className='read';const crop=document.createElement('img');crop.src='data:image/jpeg;base64,'+result.crop_jpeg;crop.alt='Plate crop from the current camera frame';const content=document.createElement('div');const text=document.createElement('div');text.className='plate';text.textContent=result.text||'(empty)';const detail=document.createElement('div');detail.className='decision'+(result.accepted?' accept':'');detail.textContent=`${result.accepted?'Accept':'Review'} · confidence ${(100*result.confidence).toFixed(2)}% · minimum character ${(100*result.minimum_character_confidence).toFixed(1)}%`;content.append(text,detail);line.append(crop,content);results.append(line);
+ }
+}
+async function poll(){
+ try{
+  const response=await fetch('/api/state',{headers:{'X-Live-Demo-Token':TOKEN},cache:'no-store',signal:AbortSignal.timeout(5000)});if(!response.ok)throw Error();const state=await response.json();
+  document.getElementById('clock').textContent=localTime(state.server_time);document.getElementById('modelHash').textContent=state.metadata.model_sha256;document.getElementById('source').textContent=`Source: ${state.metadata.source} · ${state.metadata.roi_scope}`;
+  for(const row of state.cameras){const view=views.get(row.id);if(!view)continue;const card=view.card,status=card.querySelector('.status');status.textContent=row.status;status.className='status'+(row.status==='RUNNING'?' live':'');card.querySelector('.frames').textContent=`${row.processed_frames} frames processed`;card.querySelector('.stamp').textContent=row.received_at?`Received ${localTime(row.received_at)} · age ${row.age_seconds}s · ${row.source_kind||'source pending'}`:'No frame received';
+   if(row.status==='RUNNING'&&row.preview_jpeg){view.deadline=performance.now()+Math.max(0,5-row.age_seconds)*1000;card.querySelector('.latency').textContent=`Detection + OCR ${row.inference_ms} ms`;if(view.sequence!==row.sequence){view.sequence=row.sequence;draw(view,row);}}
+   else clearView(view,row.status.replaceAll('_',' '));
+  }
+  document.getElementById('connection').textContent='';
+ }catch(error){document.getElementById('connection').textContent='Connection lost. Live images and recognition results have been cleared.';for(const view of views.values()){clearView(view,'DEMO CONNECTION LOST');const badge=view.card.querySelector('.status');badge.textContent='DISCONNECTED';badge.className='status';}}
+ setTimeout(poll,800);
+}
+let recorder=null,recordStream=null,recordTimer=null;
+// A stalled request must not leave an old image marked live indefinitely.
+setInterval(()=>{for(const view of views.values()){const badge=view.card.querySelector('.status');if(badge.classList.contains('live')&&performance.now()>view.deadline){clearView(view,'FRAME STALE');badge.textContent='FRAME_STALE';badge.className='status';}}},250);
+document.getElementById('record').onclick=async()=>{
+ const start=document.getElementById('record'),stop=document.getElementById('stopRecord'),note=document.getElementById('recNote');
+ if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){note.textContent='Tab recording is unavailable in this browser. Use your system screen recorder.';return;}
+ start.disabled=true;
+ try{
+  recordStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));if(!mime)throw Error('unsupported');const chunks=[];recorder=new MediaRecorder(recordStream,{mimeType:mime,videoBitsPerSecond:2500000});recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+  recorder.onstop=()=>{clearTimeout(recordTimer);recordStream.getTracks().forEach(track=>track.stop());const url=URL.createObjectURL(new Blob(chunks,{type:mime}));const link=document.createElement('a');link.href=url;link.download='AIPARKLOG_live_demo_'+new Date().toISOString().replaceAll(':','-')+'.webm';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);start.disabled=false;stop.hidden=true;note.className='muted';note.textContent='Recording saved locally. Review the video before sharing it privately.';};
+  recorder.start(1000);stop.hidden=false;note.className='recording';note.textContent='Recording this selected surface. Stops automatically after 90 seconds.';recordTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},90000);recordStream.getVideoTracks()[0].onended=()=>{if(recorder.state==='recording')recorder.stop();};
+ }catch(error){if(recordStream)recordStream.getTracks().forEach(track=>track.stop());start.disabled=false;note.textContent='Recording was cancelled or unavailable. Use the system screen recorder if needed.';}
+};
+document.getElementById('stopRecord').onclick=()=>{if(recorder?.state==='recording')recorder.stop();};
+poll();
+</script>
+</html>
