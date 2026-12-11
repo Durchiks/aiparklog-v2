@@ -38,6 +38,16 @@ Open **http://127.0.0.1:8765**, upload your own plate crop and click **Run all t
 
 No private dataset or camera connection is required. The full 987-image verification needs the separately supplied private academic assets.
 
+While the root `app.py` server is running, open another terminal in the repository and check it:
+
+```bash
+python scripts/check_demo_health.py
+```
+
+Use the same virtual-environment Python as the server. Expected: `DEMO_HEALTH_OK` and exit code 0. For another port use `--port 8766`. An unavailable server, invalid JSON or an unexpected API contract returns exit code 1. This checks the public upload-only server; OCR inference is checked by the tests below. It does not measure accuracy or check the original private gallery server.
+
+See [versions and artifact identities](docs/VERSIONS.md) for the inference environment and historical training pins.
+
 ## Recorded comparison
 
 | Model | Exact strings | Exact match | CER |
