@@ -54,7 +54,7 @@ async function poll(){
   const response=await fetch('/api/state',{headers:{'X-Live-Demo-Token':TOKEN},cache:'no-store',signal:AbortSignal.timeout(5000)});if(!response.ok)throw Error();const state=await response.json();
   document.getElementById('clock').textContent=localTime(state.server_time);document.getElementById('modelHash').textContent=state.metadata.model_sha256;document.getElementById('source').textContent=`Source: ${state.metadata.source} · ${state.metadata.roi_scope}`;
   for(const row of state.cameras){const view=views.get(row.id);if(!view)continue;const card=view.card,status=card.querySelector('.status');status.textContent=row.status;status.className='status'+(row.status==='RUNNING'?' live':'');card.querySelector('.frames').textContent=`${row.processed_frames} frames processed`;card.querySelector('.stamp').textContent=row.received_at?`Received ${localTime(row.received_at)} · age ${row.age_seconds}s · ${row.source_kind||'source pending'}`:'No frame received';
-   if(row.status==='RUNNING'&&row.preview_jpeg){view.deadline=performance.now()+Math.max(0,5-row.age_seconds)*1000;card.querySelector('.latency').textContent=`Detection + OCR ${row.inference_ms} ms`;if(view.sequence!==row.sequence){view.sequence=row.sequence;draw(view,row);}}
+   if(row.status==='RUNNING'&&row.preview_jpeg){view.deadline=performance.now()+Math.max(0,5-row.age_seconds)*1000;card.querySelector('.latency').textContent=`Processing ${row.inference_ms} ms`;if(view.sequence!==row.sequence){view.sequence=row.sequence;draw(view,row);}}
    else clearView(view,row.status.replaceAll('_',' '));
   }
   document.getElementById('connection').textContent='';
