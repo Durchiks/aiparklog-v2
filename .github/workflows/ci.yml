@@ -27,3 +27,14 @@ jobs:
         run: python -m compileall -q app.py ocr.py evaluate.py download_model.py live_demo.py live_support.py course_demo scripts tests
       - name: Test metrics and real HTTP inference
         run: python -m unittest discover -s tests -v
+  windows-launcher:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check ZIP deployment in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Expected Windows PowerShell 5.1.' }
+          & .\scripts\Start-Live-Demo.ps1 -SshTarget ci@localhost -CheckPackageOnly

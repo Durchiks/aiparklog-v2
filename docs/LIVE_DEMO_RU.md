@@ -26,6 +26,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Live-Dem
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Live-Demo.ps1 -SshTarget user@host -RemoteProject /absolute/path/to/aiparklog-2
 ```
 
+Запускайте эти команды в Windows PowerShell с приглашением `PS C:\...>`, а не внутри SSH с приглашением `user@host:~$`. Если SSH настроен через псевдоним, используйте `-SshTarget user@alias`: настройки Host из вашего SSH config сохраняются. Например, рабочему `ssh aiparklog` с пользователем user соответствует `-SshTarget user@aiparklog`.
+
+Для отдельной проверки сборки ZIP на Windows без SSH:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Live-Demo.ps1 -SshTarget user@localhost -CheckPackageOnly
+```
+
+Ожидается `LIVE_PACKAGE_OK`. Скрипт явно загружает обе библиотеки `System.IO.Compression` и `System.IO.Compression.FileSystem`, необходимые Windows PowerShell 5.1. Проверка создаёт тот же ZIP, открывает его, сверяет пути и хеш упакованной модели, затем удаляет временные файлы.
+
 Скрипт проверяет хеш новой OCR-модели, собирает ZIP с явными Linux-путями, копирует только код, интерфейс, лицензии и новую модель в отдельный приватный каталог `/tmp/aiparklog-live-<id>/app` на мини-ПК. Затем проверяет обе модели, открывает SSH-туннель и запускает отдельный процесс. Ничего не устанавливается в рабочее окружение. Локальный Python на Windows для этой обёртки не требуется. При первом подключении SSH может попросить подтвердить ключ хоста: сверяйте его с вашей известной установкой.
 
 После строки `AIPARKLOG live demo` откройте **http://127.0.0.1:8877** в браузере ноутбука. Окно PowerShell оставьте открытым. `Ctrl+C` завершает демо; рабочие службы продолжают работу. Временный каталог на мини-ПК останется до очистки `/tmp`.
